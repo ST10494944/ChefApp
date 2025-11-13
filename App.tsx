@@ -1,5 +1,13 @@
 import React, { useState } from 'react';
-import { StyleSheet, Text, View, TextInput, Button, FlatList, ScrollView } from 'react-native';
+import {
+  StyleSheet,
+  Text,
+  View,
+  TextInput,
+  Button,
+  FlatList,
+  ScrollView,
+} from 'react-native';
 import { Picker } from '@react-native-picker/picker';
 import { StatusBar } from 'expo-status-bar';
 
@@ -15,18 +23,50 @@ export default function App() {
   const [course, setCourse] = useState('Starter');
   const [price, setPrice] = useState('');
   const [filterCourse, setFilterCourse] = useState('Starter');
+  const [statusMessage, setStatusMessage] = useState('');
+
+  const formatCurrency = (value: number) =>
+    new Intl.NumberFormat('en-ZA', {
+      style: 'currency',
+      currency: 'ZAR',
+    }).format(value);
 
   const addMenuItem = () => {
     const parsedPrice = parseFloat(price);
-    if (name.trim() && !isNaN(parsedPrice)) {
-      const newItem: MenuItem = { name: name.trim(), course, price: parsedPrice };
+    const trimmedName = name.trim();
+
+    const isDuplicate = menuItems.some(
+      item =>
+        item.name.toLowerCase() === trimmedName.toLowerCase() &&
+        item.course === course
+    );
+
+    if (isDuplicate) {
+      alert('This item already exists in this course.');
+      return;
+    }
+
+    if (trimmedName && !isNaN(parsedPrice)) {
+      const newItem: MenuItem = {
+        name: trimmedName,
+        course,
+        price: parsedPrice,
+      };
       setMenuItems([...menuItems, newItem]);
       setName('');
       setCourse('Starter');
       setPrice('');
+      setStatusMessage(`Added ${trimmedName} to ${course}`);
     } else {
       alert('Please fill in all fields with valid data');
     }
+  };
+
+  const removeMenuItem = (index: number) => {
+    const updatedItems = [...menuItems];
+    updatedItems.splice(index, 1);
+    setMenuItems(updatedItems);
+    setStatusMessage('Item removed successfully');
   };
 
   const filteredItems = menuItems.filter(item => item.course === filterCourse);
@@ -34,7 +74,7 @@ export default function App() {
   const averagePrice = (course: string) => {
     const items = menuItems.filter(item => item.course === course);
     const total = items.reduce((sum, item) => sum + item.price, 0);
-    return items.length ? (total / items.length).toFixed(2) : '0.00';
+    return items.length ? formatCurrency(total / items.length) : formatCurrency(0);
   };
 
   return (
@@ -42,12 +82,13 @@ export default function App() {
       <Text style={styles.header}>Chef Christofski's Menu</Text>
       <Text style={styles.subheader}>WELCOME!</Text>
       <Text style={styles.count}>Total Items: {menuItems.length}</Text>
+      <Text style={styles.status}>{statusMessage}</Text>
 
       {/* Add Item Section */}
       <Text style={styles.sectionTitle}>Add Menu Item</Text>
       <Picker
         selectedValue={course}
-        onValueChange={(itemValue) => setCourse(itemValue)}
+        onValueChange={itemValue => setCourse(itemValue)}
         style={styles.picker}
       >
         <Picker.Item label="Starter" value="Starter" />
@@ -73,7 +114,7 @@ export default function App() {
       <Text style={styles.sectionTitle}>Filter Menu by Course</Text>
       <Picker
         selectedValue={filterCourse}
-        onValueChange={(itemValue) => setFilterCourse(itemValue)}
+        onValueChange={itemValue => setFilterCourse(itemValue)}
         style={styles.picker}
       >
         <Picker.Item label="Starter" value="Starter" />
@@ -85,7 +126,10 @@ export default function App() {
         keyExtractor={(_, index) => index.toString()}
         renderItem={({ item }) => (
           <View style={styles.item}>
-            <Text style={styles.itemText}>{item.name} ({item.course}): R{item.price}</Text>
+            <Text style={styles.itemText}>
+              {item.name} ({item.course}):{' '}
+              <Text style={styles.bold}>{formatCurrency(item.price)}</Text>
+            </Text>
           </View>
         )}
         ListEmptyComponent={<Text>No items found for selected course.</Text>}
@@ -96,9 +140,13 @@ export default function App() {
       <FlatList
         data={menuItems}
         keyExtractor={(_, index) => index.toString()}
-        renderItem={({ item }) => (
+        renderItem={({ item, index }) => (
           <View style={styles.item}>
-            <Text style={styles.itemText}>{item.name} ({item.course}): R{item.price}</Text>
+            <Text style={styles.itemText}>
+              {item.name} ({item.course}):{' '}
+              <Text style={styles.bold}>{formatCurrency(item.price)}</Text>
+            </Text>
+            <Button title="Remove" onPress={() => removeMenuItem(index)} />
           </View>
         )}
         ListEmptyComponent={<Text>No menu items added yet.</Text>}
@@ -106,9 +154,9 @@ export default function App() {
 
       {/* Summary Section */}
       <Text style={styles.sectionTitle}>Average Price Per Course</Text>
-      <Text>Starter: R{averagePrice('Starter')}</Text>
-      <Text>Main: R{averagePrice('Main')}</Text>
-      <Text>Dessert: R{averagePrice('Dessert')}</Text>
+      <Text>Starter: {averagePrice('Starter')}</Text>
+      <Text>Main: {averagePrice('Main')}</Text>
+      <Text>Dessert: {averagePrice('Dessert')}</Text>
 
       <StatusBar style="auto" />
     </ScrollView>
@@ -132,7 +180,12 @@ const styles = StyleSheet.create({
   },
   count: {
     fontSize: 16,
-    marginBottom: 20,
+    marginBottom: 10,
+  },
+  status: {
+    fontSize: 14,
+    color: 'green',
+    marginBottom: 10,
   },
   sectionTitle: {
     fontSize: 20,
@@ -154,6 +207,9 @@ const styles = StyleSheet.create({
     marginBottom: 5,
   },
   itemText: {
+    fontSize: 16,
+  },
+  bold: {
     fontWeight: 'bold',
   },
 });
